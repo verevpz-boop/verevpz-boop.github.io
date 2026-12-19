@@ -62,7 +62,6 @@ export function JarviWindow() {
   };
 
   const stop = () => engineRef.current?.stop();
-  const startZnanieLecture = () => engineRef.current?.startZnanieLecture();
 
   const running = state !== "off" && state !== "sleeping" && state !== "denied";
 
@@ -127,17 +126,6 @@ export function JarviWindow() {
           </button>
         ) : (
           <>
-            <button
-              onClick={startZnanieLecture}
-              className="cursor-pointer transition-all active:scale-[0.96]"
-              style={{
-                fontSize: 10, letterSpacing: "0.18em", textTransform: "uppercase",
-                padding: "7px 14px", borderRadius: 6,
-                color: "#0a0a0a", background: "#C9A961", border: "1px solid #C9A961",
-              }}
-            >
-              Лекция «Знание»
-            </button>
             <button
               onClick={stop}
               className="cursor-pointer transition-all active:scale-[0.96]"

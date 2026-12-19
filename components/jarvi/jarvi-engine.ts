@@ -292,7 +292,6 @@ export class JarviEngine {
 
   // ── тематическая лекция «Знание»: готовое аудио + интерактив по той же базе ──
   private lecturePack: LecturePack | null = null;
-  private lecturePackPromise: Promise<LecturePack | null> | null = null;
   private lectureActive = false;
   private lecturePlaying = false;
   private lectureChapter = 0;
@@ -335,14 +334,6 @@ export class JarviEngine {
   constructor(ev: JarviEvents) { this.ev = ev; }
 
   getState() { return this.state; }
-
-  /** Ручной резервный запуск из UI — тот же режим, что голосовая команда. */
-  startZnanieLecture(): void {
-    if (this.state === "off" || this.state === "sleeping" || this.state === "denied") return;
-    this.llmAbort?.abort();
-    this.stopSpeech();
-    void this.startLecture();
-  }
 
   private setState(s: JarviState) {
     if (this.state === s) return;
@@ -463,12 +454,6 @@ export class JarviEngine {
         fetch(this.chatBase + "/health", { cache: "no-store" }).catch(() => {});
     }, 25_000);
     this.setState("listening");
-    // Тихо прогреваем только манифест и первую главу: команда «лекция по Знанию»
-    // стартует сразу, а остальные главы подкачиваются по ходу прослушивания.
-    void this.loadLecturePack().then((pack) => {
-      const first = pack?.chapters[0];
-      if (first) void this.getLectureBuffer(first).catch(() => {});
-    });
     this.greet();  // Джарви здоровается голосом ПОСЛЕ старта (не по касанию — не обрывается)
   }
 
@@ -763,11 +748,6 @@ export class JarviEngine {
     const n = normalize(text);
     const command = n.replace(/^(джарви|джарвис|жарви|жарвис)\s+/, "");
 
-    if (this.isZnanieLectureStart(n)) {
-      void this.startLecture();
-      return;
-    }
-
     if (this.lectureActive) {
       if (/^(закончи|останови|выключи|хватит)( лекци| брифинг)?/.test(command)) {
         this.endLecture(true);
@@ -803,30 +783,8 @@ export class JarviEngine {
     else this.askBrain();
   }
 
-  private isZnanieLectureStart(n: string): boolean {
-    const topic = /(^| )знани(е|ю|я|ем|и)?( |$)/.test(n) || n.includes("обществ знани");
-    const lecture = n.includes("лекц") || n.includes("брифинг") || n.includes("расскажи");
-    return topic && lecture;
-  }
-
   private async loadLecturePack(): Promise<LecturePack | null> {
-    if (this.lecturePack) return this.lecturePack;
-    if (!this.lecturePackPromise) {
-      this.lecturePackPromise = fetch("/jarvi-knowledge/znanie.json", { cache: "no-store" })
-        .then(async (r) => {
-          if (!r.ok) throw new Error("lecture manifest " + r.status);
-          const pack = await r.json() as LecturePack;
-          if (!pack.chapters?.length || !pack.knowledge) throw new Error("lecture manifest empty");
-          this.lecturePack = pack;
-          return pack;
-        })
-        .catch((e) => {
-          this.trace("lecture pack FAIL: " + String((e as Error)?.message || e));
-          this.lecturePackPromise = null;
-          return null;
-        });
-    }
-    return this.lecturePackPromise;
+    return this.lecturePack;
   }
 
   private async startLecture() {
